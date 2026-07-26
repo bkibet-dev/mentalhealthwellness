@@ -639,6 +639,57 @@ a {
   color: var(--clay-deep);
 }
 
+/* Amani's replies come back as light Markdown and are rendered into real
+   elements by lib/rich-text.tsx — these style the resulting blocks. */
+.msg--amani .msg__body > :first-child {
+  margin-top: 0;
+}
+
+.msg--amani .msg__body > :last-child {
+  margin-bottom: 0;
+}
+
+.msg--amani .msg__body p,
+.msg--amani .msg__body ul,
+.msg--amani .msg__body ol {
+  /* The container sets pre-wrap for user-typed text; inside generated blocks
+     the lines are already joined, so normal wrapping is what we want. */
+  white-space: normal;
+  margin: 0 0 0.6875rem;
+}
+
+.msg--amani .msg__body ul,
+.msg--amani .msg__body ol {
+  padding-left: 1.25rem;
+}
+
+.msg--amani .msg__body li {
+  margin-bottom: 0.3125rem;
+}
+
+.msg--amani .msg__body li:last-child {
+  margin-bottom: 0;
+}
+
+.msg--amani .msg__body strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.msg--amani .msg__body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--parchment-deep);
+  padding: 0.08em 0.32em;
+  border-radius: 4px;
+}
+
+.msg--amani .msg__body .msg__subhead {
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 0.375rem;
+}
+
 .msg__note {
   font-size: 0.8125rem;
   color: var(--ink-muted);

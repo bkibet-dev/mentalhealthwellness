@@ -1,11 +1,14 @@
 import { Router, type IRouter } from "express";
-import { HealthCheckResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
 router.get("/healthz", (_req, res) => {
-  const data = HealthCheckResponse.parse({ status: "ok" });
-  res.json(data);
+  res.json({
+    status: "ok",
+    // Lets the frontend (and start scripts) tell "server down" apart from
+    // "server up but not configured".
+    amaniConfigured: Boolean(process.env["ANTHROPIC_API_KEY"]),
+  });
 });
 
 export default router;

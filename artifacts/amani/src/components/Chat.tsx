@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import AmaniIcon from './AmaniIcon';
+import { renderRichText } from '../lib/rich-text';
 
 interface Message {
   role: 'user' | 'assistant' | 'error';
   content: string;
 }
+
+const SWAHILI_HINT =
+  '[System: The user has selected Swahili. Please reply in Swahili throughout this conversation.]\n\n';
 
 interface ChatProps {
   lang: 'en' | 'sw';
@@ -14,28 +18,32 @@ interface ChatProps {
 const OPENERS = {
   en: [
     'What are my rights if I have a mental health condition?',
+    "I haven't been coping well lately. Where do I start?",
     'A relative is being kept locked up at home. Is that allowed?',
+    'How do I support someone who refuses to get help?',
     'Is mental health care covered by insurance in Kenya?',
-    'How much does Kenya actually spend on mental health?',
+    'What actually happens at a first counselling appointment?',
   ],
   sw: [
     'Ni haki gani zangu kama nina hali ya afya ya akili?',
+    'Siku hizi nimekuwa nikihangaika. Nianzie wapi?',
     'Ndugu yangu anafungwa nyumbani. Je, hiyo inaruhusiwa?',
+    'Nimsaidieje mtu anayekataa kutafuta msaada?',
     'Je, huduma za afya ya akili zinafunikwa na bima Kenya?',
-    'Kenya inatumia kiasi gani kwa afya ya akili?',
+    'Nitarajie nini kwenye kikao cha kwanza cha ushauri?',
   ],
 };
 
 const GREETING = {
   en:
     "Hey — mental health in Kenya is legally recognised as a human right, not a " +
-    "privilege. What's on your mind? You might be looking into your own rights, " +
-    "a family member's situation, or the bigger picture on policy and funding — " +
-    'all of it is fair game.',
+    "privilege. What's on your mind? Your own rights, a family member's " +
+    'situation, the bigger picture on policy and funding, or just something ' +
+    "that's been weighing on you — ask me anything, all of it is fair game.",
   sw:
     'Habari — afya ya akili Kenya inatambuliwa kisheria kama haki ya binadamu, si upendeleo. ' +
-    'Una nini akilini? Labda unachunguza haki zako mwenyewe, hali ya mwanafamilia, ' +
-    'au picha kubwa ya sera na fedha — yote ni sawa kuzungumzia.',
+    'Una nini akilini? Haki zako mwenyewe, hali ya mwanafamilia, picha kubwa ya sera na ' +
+    'fedha, au kitu chochote kinachokuandama — niulize lolote, yote ni sawa kuzungumzia.',
 };
 
 const SOURCE_PATTERNS = [
@@ -73,10 +81,19 @@ async function* readEvents(response: Response, signal: AbortSignal) {
       buffer = chunks.pop() ?? '';
 
       for (const chunk of chunks) {
-        const line = chunk.split('\n').find((l) => l.startsWith('data: '));
-        if (!line) continue;
+        // A frame may carry several data lines (and comment lines like the
+        // server's ": keep-alive" heartbeat, which must be ignored). Per the
+        // SSE spec the payload is every data line joined with newlines.
+        const payload = chunk
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).replace(/^ /, ''))
+          .join('\n');
+
+        if (!payload) continue;
+
         try {
-          yield JSON.parse(line.slice(6));
+          yield JSON.parse(payload);
         } catch {
           // malformed frame — skip
         }
@@ -144,23 +161,23 @@ export default function Chat({ lang = 'en', onUrgency }: ChatProps) {
     const question = text.trim();
     if (!question || busy) return;
 
-    const langHint =
-      lang === 'sw' && messages.length === 0
-        ? '[System: The user has selected Swahili. Please reply in Swahili throughout this conversation.]\n\n'
-        : '';
-
-    const userMessage: Message = { role: 'user', content: langHint + question };
     const displayMessage: Message = { role: 'user', content: question };
-
     const displayHistory = [...messages, displayMessage];
-    const apiHistory = [
-      ...messages
-        .filter((m): m is Message & { role: 'user' | 'assistant' } =>
-          m.role === 'user' || m.role === 'assistant'
-        )
-        .map((m) => ({ role: m.role, content: m.content })),
-      { role: 'user' as const, content: userMessage.content },
-    ];
+
+    // Rebuild the API history from the visible transcript each time, and
+    // re-attach the Swahili instruction to the opening user turn on every
+    // request. It used to be sent only once and stored only on the outgoing
+    // copy, so it vanished from the history after the first exchange — Amani
+    // drifted back to English, and switching language mid-conversation never
+    // took effect at all.
+    const apiHistory = displayHistory
+      .filter((m): m is Message & { role: 'user' | 'assistant' } =>
+        m.role === 'user' || m.role === 'assistant'
+      )
+      .map((m, index) => ({
+        role: m.role,
+        content: lang === 'sw' && index === 0 ? SWAHILI_HINT + m.content : m.content,
+      }));
 
     setMessages(displayHistory);
     setDraft('');
@@ -254,8 +271,14 @@ export default function Chat({ lang = 'en', onUrgency }: ChatProps) {
     const a = document.createElement('a');
     a.href = url;
     a.download = `amani-conversation-${new Date().toISOString().slice(0, 10)}.txt`;
+    // Firefox ignores a click on an anchor that isn't in the document, and
+    // revoking the URL in the same tick can cancel the download before it
+    // starts.
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   const openers = OPENERS[lang] || OPENERS.en;
@@ -324,7 +347,7 @@ export default function Chat({ lang = 'en', onUrgency }: ChatProps) {
                 </span>
                 <span className="msg__col">
                   <span className="msg__who">Amani</span>
-                  <div className="msg__body">{message.content}</div>
+                  <div className="msg__body">{renderRichText(message.content)}</div>
                   {sources.length > 0 && (
                     <div className="msg__sources" aria-label={lang === 'sw' ? 'Vyanzo vilivyonukuliwa' : 'Sources cited'}>
                       <span className="msg__sources-label">
@@ -371,7 +394,7 @@ export default function Chat({ lang = 'en', onUrgency }: ChatProps) {
             </span>
             <span className="msg__col">
               <span className="msg__who">Amani</span>
-              <div className="msg__body">{reply}</div>
+              <div className="msg__body">{renderRichText(reply)}</div>
             </span>
           </div>
         )}

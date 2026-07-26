@@ -3,7 +3,9 @@
 # Amani — local dev startup (Linux / macOS / WSL)
 # Usage:  bash start.sh
 # -------------------------------------------------------
-set -e
+set -euo pipefail
+
+cd "$(dirname "$0")"
 
 # 1. Check pnpm
 if ! command -v pnpm &>/dev/null; then
@@ -11,23 +13,30 @@ if ! command -v pnpm &>/dev/null; then
   corepack enable && corepack prepare pnpm@latest --activate
 fi
 
-# 2. Create .env for API server if missing
+# 2. Create .env for the API server if missing
 ENV_FILE="artifacts/api-server/.env"
 if [ ! -f "$ENV_FILE" ]; then
-  if [ -z "$ANTHROPIC_API_KEY" ]; then
+  KEY="${ANTHROPIC_API_KEY:-}"
+  if [ -z "$KEY" ]; then
     echo ""
-    echo "Enter your Anthropic API key (starts with sk-ant-):"
-    read -r ANTHROPIC_API_KEY
+    echo "Enter your Anthropic API key (starts with sk-ant-), or press Enter to skip:"
+    read -r KEY
   fi
-  echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" > "$ENV_FILE"
-  echo "PORT=8080" >> "$ENV_FILE"
-  echo "Created $ENV_FILE"
+
+  echo "PORT=8080" > "$ENV_FILE"
+  if [ -n "$KEY" ]; then
+    echo "ANTHROPIC_API_KEY=$KEY" >> "$ENV_FILE"
+    echo "Created $ENV_FILE"
+  else
+    echo "No key entered. The site will load, but the chat will report that Amani"
+    echo "is not configured until you add ANTHROPIC_API_KEY to $ENV_FILE."
+  fi
 fi
 
 # 3. Install dependencies
 pnpm install
 
-# 4. Start both servers in parallel
+# 4. Start both servers
 echo ""
 echo "Starting API server on :8080 and frontend on :5173 ..."
 echo "Frontend → http://localhost:5173"
@@ -36,9 +45,18 @@ echo ""
 pnpm --filter @workspace/api-server run dev &
 API_PID=$!
 
+# The API bundles itself before listening; give it a head start so the
+# frontend's /api proxy has something to talk to.
+sleep 8
+
 pnpm --filter @workspace/amani run dev &
 FRONTEND_PID=$!
 
 # Graceful shutdown on Ctrl+C
-trap 'kill $API_PID $FRONTEND_PID 2>/dev/null; echo "Stopped."' INT TERM
-wait $API_PID $FRONTEND_PID
+cleanup() {
+  kill "$API_PID" "$FRONTEND_PID" 2>/dev/null || true
+  echo "Stopped."
+}
+trap cleanup INT TERM
+
+wait "$API_PID" "$FRONTEND_PID"

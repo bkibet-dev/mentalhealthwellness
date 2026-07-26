@@ -1,1 +1,10 @@
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+.env
+.env.local
 artifacts/api-server/.env
+
+.DS_Store
