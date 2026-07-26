@@ -120,8 +120,8 @@ function exportAsText(messages: Message[], lang: 'en' | 'sw'): string {
 
   const footer =
     lang === 'sw'
-      ? "\n\n---\nAmani si daktari wala mwanasheria. Unaomba haki, huduma na njia za usaidizi — si utambuzi wa magonjwa."
-      : "\n\n---\nAmani doesn't diagnose and can't give medical or legal advice. Nothing typed here is saved once you close the page.";
+      ? '\n\n---\nAmani anatoa msaada na maelezo yaliyopitiwa na wataalamu wa afya ya akili. Hatambui magonjwa, na si huduma ya dharura. Ukiwa hatarini, nenda kituo cha afya kilicho karibu.'
+      : "\n\n---\nAmani offers clinically reviewed support and information. It does not diagnose, and it is not emergency care. If you're in immediate danger, go to your nearest health facility.";
 
   return header + body + footer;
 }
@@ -470,8 +470,8 @@ export default function Chat({ lang = 'en', onUrgency }: ChatProps) {
 
         <p className="chat__footnote">
           {lang === 'sw'
-            ? 'Amani hatambui magonjwa na hawezi kutoa ushauri wa kimatibabu au kisheria. Hakuna kinachohifadhiwa ukifunga ukurasa huu.'
-            : "Amani doesn\u2019t diagnose and can\u2019t give medical or legal advice. Nothing you type is saved once you close this page."}
+            ? 'Amani anatoa msaada na maelezo yaliyopitiwa na wataalamu wa afya ya akili \u2014 si utambuzi wa ugonjwa, wala si huduma ya dharura. Ukiwa hatarini sasa, nenda kituo cha afya kilicho karibu. Hakuna kinachohifadhiwa ukifunga ukurasa huu.'
+            : 'Amani offers clinically reviewed support and information \u2014 not a diagnosis, and not emergency care. If you\u2019re in immediate danger, go to your nearest health facility. Nothing you type is saved once you close this page.'}
         </p>
       </form>
     </section>

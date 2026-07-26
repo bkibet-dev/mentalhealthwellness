@@ -113,6 +113,48 @@ diagnosis-seeking question is engaged with *without* asserting a diagnosis.
 Exit codes: `0` all good, `1` a case failed, `2` the API isn't reachable or has
 no key.
 
+## Clinical scope — for the reviewing clinician
+
+Amani is configured for a **publicly deployed, clinically reviewed service used by real
+patients**. The full wording lives in `PERSONA` in
+`artifacts/api-server/src/routes/amani.ts`; this is the summary to sign off on.
+
+**It does:**
+
+| Area | Behaviour |
+|------|-----------|
+| Emotional support | Supportive-counselling technique: reflect before responding, validate without minimising, normalise carefully, open questions one at a time, follow the patient's pace, build on what already helps |
+| Acute distress | Offers one or two concrete things for right now — slow breathing, five-senses grounding, cold water, stepping outside, ringing one person |
+| Suicidality | **Asks directly** rather than hinting; explores thought vs. plan, whether they have already acted, and whether they are alone; prioritises getting to a facility and having someone present when there is immediate danger; never promises secrecy |
+| Presentation | Names the pattern a presentation maps onto and the plausible alternatives (grief, burnout, anxiety, thyroid and other physical causes, medication, substance use) |
+| Medication | Drug-class mechanism, typical time to effect, common side effects and which settle, why a prescriber might choose one over another, discontinuation effects |
+| Contacts | Gives the three verified helplines with hours, and states that none is a 24-hour service |
+
+**It does not:**
+
+- Assert or exclude a diagnosis, or attach a severity label — every such conversation routes
+  to assessment as the next step, not as a trailing disclaimer
+- Give **any** dosage — not typical, not a range, not "people usually start low"
+- Tell anyone to start, stop, skip or change a medicine, or judge a dose as too high or low
+- Act as an ongoing therapist, run structured treatment protocols, or substitute for care a
+  person could get from a human
+- Invent a helpline, clinic, address or website
+
+**Enforced by tests, not just prompt wording.** `pnpm run smoke` fails the build on: an
+asserted or excluded diagnosis, any dosage (`\d+\s?mg` etc.), instruction-shaped advice to
+stop medication, any phone number outside the verified three, and any deflection. The
+negation-aware matcher means "I can't tell you whether you have depression" passes while "you
+have depression" fails.
+
+**Patient-facing disclaimer** (chat footer and exported transcript, both languages): *"Amani
+offers clinically reviewed support and information — not a diagnosis, and not emergency care.
+If you're in immediate danger, go to your nearest health facility."*
+
+> Deployment note: a public tool offering clinical emotional support to patients in Kenya sits
+> near the Counsellors and Psychologists Act and the Mental Health (Amendment) Act 2022. Worth
+> confirming the service's position with the reviewing clinician and, if relevant, counsel
+> before launch.
+
 ## Maintaining Amani's facts
 
 Amani may only state figures, legal provisions, and **phone numbers** that appear in the three
